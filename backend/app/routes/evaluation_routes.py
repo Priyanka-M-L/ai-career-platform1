@@ -28,9 +28,21 @@ router = APIRouter()
 class EvalRequest(BaseModel):
     user_answer: str
     ideal_answer: str
+    duration_seconds: int = 0
+    base64_image: str = None
 
 @router.post("/evaluate-answer")
 def evaluate(req: EvalRequest):
     # Returns dynamic similarity score + feedback parsing JSON from evaluator
     result_str = evaluate_answer(req.user_answer, req.ideal_answer)
-    return json.loads(result_str)
+    result_dict = json.loads(result_str)
+    
+    from app.services.speech_analysis_service import analyze_speech
+    speech_data = analyze_speech(req.user_answer, req.duration_seconds)
+    
+    from app.services.emotion_analysis_service import analyze_emotion
+    emotion_data = analyze_emotion(req.base64_image)
+    
+    result_dict["speech_analysis"] = speech_data
+    result_dict["emotion_analysis"] = emotion_data
+    return result_dict

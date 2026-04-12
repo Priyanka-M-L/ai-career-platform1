@@ -1,41 +1,31 @@
-from typing import List, Dict, Any
-
-def detect_pauses(pause_durations: List[float]) -> Dict[str, Any]:
-    """
-    Analyzes pause durations (in seconds) to extract speech flow metrics.
-    pause_durations should be a list of float values representing silence intervals.
-    Feature 5C.
-    """
-    if not pause_durations:
+def detect_pauses(duration_seconds: float, text: str) -> dict:
+    if not text:
+        if duration_seconds <= 0:
+            return {
+                "pause_count": 0,
+                "long_pauses": 0,
+                "max_pause_duration": 0
+            }
+        # If no text but there is duration
+        pause_time = duration_seconds
         return {
-            "pause_count": 0,
-            "long_pauses": 0,
-            "longest_pause": 0.0,
-            "silence_detected": False
+            "pause_count": max(0, int(pause_time // 5)),
+            "long_pauses": max(0, int(pause_time // 10)),
+            "max_pause_duration": min(6.0, float(pause_time))
         }
+            
+    word_count = len(text.split())
+    # 2.5 words per second calculation
+    expected_speech_time = word_count / 2.5
+    pause_time = max(0, duration_seconds - expected_speech_time)
 
-    pause_count = len(pause_durations)
-    longest_pause = max(pause_durations)
+    pause_count = max(0, int(pause_time // 5))
+    long_pauses = max(0, int(pause_time // 10))
+    max_pause_duration = min(6.0, float(pause_time))
     
-    # Count how many pauses exceed the 2-second threshold
-    long_pauses = sum(1 for p in pause_durations if p > 2.0)
-    
-    # Continuous silence threshold (e.g., more than 10 seconds empty)
-    silence_detected = longest_pause >= 10.0
-
     return {
         "pause_count": pause_count,
         "long_pauses": long_pauses,
-        "longest_pause": round(longest_pause, 2),
-        "silence_detected": silence_detected
+        "max_pause_duration": round(max_pause_duration, 1)
     }
 
-if __name__ == "__main__":
-    print("--- Test 1: Empty (no pauses) ---")
-    print(detect_pauses([]))
-    
-    print("\n--- Test 2: Multiple pauses with one > 2 sec ---")
-    print(detect_pauses([0.5, 2.5, 1.0, 3.2]))
-    
-    print("\n--- Test 3: Continuous silence ---")
-    print(detect_pauses([15.0, 1.0]))

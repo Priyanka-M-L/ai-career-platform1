@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import './InterviewFeedback.css';
 import VideoRecorder from "../components/VideoRecorder";
+import SpeechAnalyticsCard from "../components/SpeechAnalyticsCard";
+import EmotionAnalyticsCard from "../components/EmotionAnalyticsCard";
 
 export default function InterviewFeedback() {
   const [formData, setFormData] = useState({
     role: 'Full Stack Developer',
     question: 'Explain SQL vs NoSQL',
-    answer: 'SQL is relational and NoSQL is non-relational. SQL uses tables. Basically, um, you use SQL for transactions.',
+    answer:
+      'SQL is relational and NoSQL is non-relational. SQL uses tables. Basically, um, you use SQL for transactions.',
     durationSeconds: 45
   });
 
@@ -16,7 +19,10 @@ export default function InterviewFeedback() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData({
+      ...formData,
+      [name]: value
+    });
   };
 
   const handleEvaluate = async (e) => {
@@ -32,86 +38,101 @@ export default function InterviewFeedback() {
     }
 
     try {
-      // Health check first
-      try {
-        const health = await fetch('http://127.0.0.1:8000/health');
-        if (!health.ok) throw new Error();
-      } catch (e) {
+      const health = await fetch('http://127.0.0.1:8000/health');
+
+      if (!health.ok) {
         throw new Error('Backend not running');
       }
 
-      const response = await fetch('http://127.0.0.1:8000/evaluate-answer', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          role: formData.role,
-          question: formData.question,
-          answer: formData.answer,
-          duration_seconds: parseInt(formData.durationSeconds) || 0
-        })
-      });
-
-      if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.detail || 'Evaluation failed.');
-      }
+      const response = await fetch(
+        'http://127.0.0.1:8000/evaluate-answer',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            role: formData.role,
+            question: formData.question,
+            user_answer: formData.answer,
+            ideal_answer:
+              'SQL is relational and NoSQL is non-relational. SQL uses structured tables while NoSQL supports flexible schemas.',
+            duration_seconds: parseInt(formData.durationSeconds) || 0,
+            base64_image: "mock_happy_camera_base64"
+          })
+        }
+      );
 
       const data = await response.json();
-      // Directly store the API evaluation object as 'report' state
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : JSON.stringify(data.detail)
+        );
+      }
+
+      console.log('Evaluation Response:', data);
       setReport(data);
     } catch (err) {
-      if (err.message === 'Failed to fetch') {
-        setError('Backend unavailable / Network error. Please ensure the server is running on port 8000.');
-      } else if (err.message.includes('Validation')) {
-        setError('Validation failed: ' + err.message);
-      } else {
-        setError(err.message);
-      }
+      setError(err.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
   };
 
-  const getScoreColor = (score) => {
-    if (score >= 80) return '#4ade80'; // green
-    if (score >= 50) return '#facc15'; // yellow
-    return '#f87171'; // red
-  };
-
   return (
     <div className="feedback-container">
       <div className="feedback-wrapper">
-
-        {/* ✅ ADDED VIDEO RECORDER HERE */}
-        <div style={{ marginBottom: "30px" }}>
+        <div style={{ marginBottom: '30px' }}>
           <VideoRecorder />
         </div>
 
         <header className="fb-header">
-          <h1>AI Evaluation Engine <span className="chart-icon">📈</span></h1>
+          <h1>AI Evaluation Engine 📈</h1>
           <p>Get actionable insights on your interview performance</p>
         </header>
 
         <div className="fb-content">
           <div className="fb-input-section">
             <h2 className="section-title">Submit Response</h2>
+
             <form onSubmit={handleEvaluate} className="eval-form">
               <div className="form-group row">
                 <div className="flex-1">
                   <label>Role</label>
-                  <input type="text" name="role" value={formData.role} onChange={handleInputChange} required />
+                  <input
+                    type="text"
+                    name="role"
+                    value={formData.role}
+                    onChange={handleInputChange}
+                    required
+                  />
                 </div>
+
                 <div className="flex-1">
                   <label>Duration (Seconds)</label>
-                  <input type="number" name="durationSeconds" value={formData.durationSeconds} onChange={handleInputChange} required min="1" />
+                  <input
+                    type="number"
+                    name="durationSeconds"
+                    value={formData.durationSeconds}
+                    onChange={handleInputChange}
+                    required
+                    min="1"
+                  />
                 </div>
               </div>
 
               <div className="form-group">
                 <label>Interview Question</label>
-                <input type="text" name="question" value={formData.question} onChange={handleInputChange} required />
+                <input
+                  type="text"
+                  name="question"
+                  value={formData.question}
+                  onChange={handleInputChange}
+                  required
+                />
               </div>
 
               <div className="form-group">
@@ -125,8 +146,12 @@ export default function InterviewFeedback() {
                 ></textarea>
               </div>
 
-              <button type="submit" className="eval-btn" disabled={loading}>
-                {loading ? <span className="btn-spinner"></span> : 'Evaluate Answer'}
+              <button
+                type="submit"
+                className="eval-btn"
+                disabled={loading}
+              >
+                {loading ? 'Evaluating...' : 'Evaluate Answer'}
               </button>
             </form>
 
@@ -134,58 +159,66 @@ export default function InterviewFeedback() {
           </div>
 
           <div className="fb-results-section">
-            {report === null && !loading && (
+            {!report && !loading && (
               <div className="placeholder-state">
                 <div className="placeholder-icon">🤖</div>
-                <p>Awaiting response data for intelligent transcription and NLP evaluation.</p>
+                <p>
+                  Awaiting response data for intelligent transcription and NLP
+                  evaluation.
+                </p>
               </div>
             )}
 
             {loading && (
               <div className="loading-state">
-                <div className="scan-line"></div>
-                <p>Analyzing syntax, measuring confidence, and scoring heuristics...</p>
+                <p>
+                  Analyzing syntax, confidence, and answer quality...
+                </p>
               </div>
             )}
 
-            {report !== null && (
+            {report && (
               <div className="report-dashboard">
-                <div className="analysis-card mt-4 p-6 bg-white rounded-lg shadow-sm border border-gray-100">
-                  <div>
-                    <h3>Score: {report?.score}</h3>
-                    <p>Confidence: {report?.confidence}</p>
-                    <p>Keyword Match: {report?.keyword_match_score}</p>
-                    <p>Filler Words: {report?.filler_word_count}</p>
-                    <p>Pauses: {report?.pause_count}</p>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold mb-2">Feedback:</h4>
+                <div className="analysis-card">
+                  <h3 style={{ marginBottom: '25px', color: '#1e293b' }}>Evaluation Report</h3>
 
-                    {Array.isArray(report?.feedback) ? (
-                      <ul>
+                  <div style={{ display: 'flex', gap: '20px', marginBottom: '25px' }}>
+                    <div style={{ flex: 1, backgroundColor: '#f0f9ff', padding: '20px', borderRadius: '12px', textAlign: 'center', border: '1px solid #bae6fd' }}>
+                      <p style={{ margin: 0, fontSize: '14px', color: '#0369a1', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px' }}>Score</p>
+                      <p style={{ margin: '10px 0 0', fontSize: '42px', fontWeight: '900', color: '#0ea5e9' }}>{report.score}</p>
+                    </div>
+
+                    <div style={{ flex: 1, backgroundColor: '#fdf4ff', padding: '20px', borderRadius: '12px', textAlign: 'center', border: '1px solid #fbcfe8', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+                      <p style={{ margin: 0, fontSize: '14px', color: '#86198f', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '12px' }}>Quality</p>
+                      <span style={{ backgroundColor: '#d946ef', color: 'white', padding: '8px 16px', borderRadius: '20px', fontSize: '18px', fontWeight: 'bold', boxShadow: '0 4px 6px -1px rgba(217, 70, 239, 0.2)' }}>
+                        {report.quality || 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#f8fafc', padding: '25px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                    <h4 style={{ margin: '0 0 15px', color: '#334155', fontSize: '18px' }}>Feedback</h4>
+                    {Array.isArray(report.feedback) ? (
+                      <ul style={{ margin: 0, paddingLeft: '20px', color: '#475569', lineHeight: '1.6' }}>
                         {report.feedback.map((item, index) => (
-                          <li key={index} className="mb-1 text-gray-700 list-disc ml-4">
-                            {typeof item === "object"
-                              ? Object.values(item).join(" ")
-                              : item}
+                          <li key={index} style={{ marginBottom: '8px' }}>
+                            {typeof item === 'object' ? JSON.stringify(item) : item}
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-gray-700">
-                        {typeof report?.feedback === "object"
-                          ? JSON.stringify(report.feedback, null, 2)
-                          : report?.feedback}
+                      <p style={{ margin: 0, color: '#475569', lineHeight: '1.7', fontSize: '15px' }}>
+                        {typeof report.feedback === 'string' ? report.feedback : JSON.stringify(report.feedback)}
                       </p>
                     )}
                   </div>
-
-
-                  {/* Debug block for raw object analysis */}
-                  <pre className="mt-4 p-2 bg-gray-50 text-xs text-gray-500 rounded whitespace-pre-wrap word-break">
-                    {JSON.stringify(report, null, 2)}
-                  </pre>
                 </div>
+                {report.speech_analysis && (
+                  <SpeechAnalyticsCard data={report.speech_analysis} />
+                )}
+                {report.emotion_analysis && (
+                  <EmotionAnalyticsCard data={report.emotion_analysis} />
+                )}
               </div>
             )}
           </div>

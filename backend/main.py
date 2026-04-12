@@ -5,6 +5,9 @@ from app.routes.role_routes import router as role_router
 from app.routes.interview_routes import router as interview_router
 from app.routes.evaluation_routes import router as evaluation_router
 from app.routes.audio_routes import router as audio_router
+from app.routes.emotion_routes import router as emotion_router
+from app.routes.auth_routes import router as auth_router
+from app.routes.analytics_routes import router as analytics_router
 
 app = FastAPI(title="AI Career Intelligence Platform")
 
@@ -16,11 +19,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
+app.include_router(analytics_router)
 app.include_router(audio_router)
 app.include_router(resume_router)
 app.include_router(role_router)
 app.include_router(interview_router)
 app.include_router(evaluation_router)
+app.include_router(emotion_router)
 
 @app.get("/health")
 def health():
