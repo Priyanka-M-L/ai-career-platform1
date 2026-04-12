@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import './InterviewFeedback.css';
+import VideoRecorder from "../components/VideoRecorder";
 
 export default function InterviewFeedback() {
   const [formData, setFormData] = useState({
@@ -58,6 +59,7 @@ export default function InterviewFeedback() {
       }
 
       const data = await response.json();
+      // Directly store the API evaluation object as 'report' state
       setReport(data);
     } catch (err) {
       if (err.message === 'Failed to fetch') {
@@ -81,6 +83,12 @@ export default function InterviewFeedback() {
   return (
     <div className="feedback-container">
       <div className="feedback-wrapper">
+
+        {/* ✅ ADDED VIDEO RECORDER HERE */}
+        <div style={{ marginBottom: "30px" }}>
+          <VideoRecorder />
+        </div>
+
         <header className="fb-header">
           <h1>AI Evaluation Engine <span className="chart-icon">📈</span></h1>
           <p>Get actionable insights on your interview performance</p>
@@ -108,11 +116,11 @@ export default function InterviewFeedback() {
 
               <div className="form-group">
                 <label>Your Recorded Answer</label>
-                <textarea 
-                  name="answer" 
-                  value={formData.answer} 
-                  onChange={handleInputChange} 
-                  rows="4" 
+                <textarea
+                  name="answer"
+                  value={formData.answer}
+                  onChange={handleInputChange}
+                  rows="4"
                   required
                 ></textarea>
               </div>
@@ -126,7 +134,7 @@ export default function InterviewFeedback() {
           </div>
 
           <div className="fb-results-section">
-            {!report && !loading && (
+            {report === null && !loading && (
               <div className="placeholder-state">
                 <div className="placeholder-icon">🤖</div>
                 <p>Awaiting response data for intelligent transcription and NLP evaluation.</p>
@@ -140,57 +148,43 @@ export default function InterviewFeedback() {
               </div>
             )}
 
-            {report && (
+            {report !== null && (
               <div className="report-dashboard">
-                <div className="score-hero">
-                  <div className="score-circle">
-                    <svg viewBox="0 0 36 36" className="circular-chart">
-                      <path className="circle-bg"
-                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                      <path className="circle"
-                        strokeDasharray={`${report.score}, 100`}
-                        stroke={getScoreColor(report.score)}
-                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                    </svg>
-                    <div className="percentage">{report.score}%</div>
+                <div className="analysis-card mt-4 p-6 bg-white rounded-lg shadow-sm border border-gray-100">
+                  <div>
+                    <h3>Score: {report?.score}</h3>
+                    <p>Confidence: {report?.confidence}</p>
+                    <p>Keyword Match: {report?.keyword_match_score}</p>
+                    <p>Filler Words: {report?.filler_word_count}</p>
+                    <p>Pauses: {report?.pause_count}</p>
                   </div>
-                  <div className="hero-text">
-                    <h3>Overall Quality</h3>
-                    <p>Based on keywords, fluency, and completeness.</p>
-                  </div>
-                </div>
+                  <div>
+                    <h4 className="font-semibold mb-2">Feedback:</h4>
 
-                <div className="metrics-grid">
-                  <div className="metric-card">
-                    <span className="m-label">Confidence</span>
-                    <span className="m-value" style={{color: getScoreColor(report.confidence)}}>{report.confidence}%</span>
+                    {Array.isArray(report?.feedback) ? (
+                      <ul>
+                        {report.feedback.map((item, index) => (
+                          <li key={index} className="mb-1 text-gray-700 list-disc ml-4">
+                            {typeof item === "object"
+                              ? Object.values(item).join(" ")
+                              : item}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-gray-700">
+                        {typeof report?.feedback === "object"
+                          ? JSON.stringify(report.feedback, null, 2)
+                          : report?.feedback}
+                      </p>
+                    )}
                   </div>
-                  <div className="metric-card">
-                    <span className="m-label">Keyword Match</span>
-                    <span className="m-value" style={{color: getScoreColor(report.keyword_match_score)}}>{report.keyword_match_score}%</span>
-                  </div>
-                  <div className="metric-card">
-                    <span className="m-label">Filler Words</span>
-                    <span className="m-value">{report.filler_word_count}</span>
-                  </div>
-                  <div className="metric-card">
-                    <span className="m-label">Pauses Detected</span>
-                    <span className="m-value">{report.pause_count}</span>
-                  </div>
-                </div>
 
-                <div className="analysis-card mt-4">
-                  <h3>Sentiment Analysis</h3>
-                  <div className={`sentiment-badge ${report.sentiment}`}>{report.sentiment}</div>
-                </div>
 
-                <div className="analysis-card feedback-list mt-4">
-                  <h3>Intelligent Feedback</h3>
-                  <ul>
-                    {report.feedback.map((point, i) => (
-                      <li key={i}>{point}</li>
-                    ))}
-                  </ul>
+                  {/* Debug block for raw object analysis */}
+                  <pre className="mt-4 p-2 bg-gray-50 text-xs text-gray-500 rounded whitespace-pre-wrap word-break">
+                    {JSON.stringify(report, null, 2)}
+                  </pre>
                 </div>
               </div>
             )}

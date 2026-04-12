@@ -1,52 +1,36 @@
-from fastapi import APIRouter, HTTPException, Body
-from pydantic import BaseModel, Field
-from typing import List
-from app.services.evaluation_engine import evaluate_response
+from fastapi import APIRouter
+from pydantic import BaseModel
+import sys
+import os
+import json
+
+# Fix import path issue to resolve external ml-services folder
+ml_services_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../ml-services/nlp-evaluation"))
+if ml_services_path not in sys.path:
+    sys.path.append(ml_services_path)
+
+# Handle model loading errors gracefully so backend doesn't crash
+try:
+    import answer_evaluator
+    from answer_evaluator import evaluate_answer
+except Exception as e:
+    e_msg = str(e)
+    print(f"Error loading NLP engine: {e_msg}")
+    def evaluate_answer(user_answer: str, ideal_answer: str) -> str:
+        return json.dumps({
+            "score": 0.0,
+            "quality": "Error",
+            "feedback": f"NLP Engine failed to load: {e_msg}"
+        })
 
 router = APIRouter()
 
-class EvaluateAnswerRequest(BaseModel):
-    role: str
-    question: str
-    answer: str
-    duration_seconds: int
+class EvalRequest(BaseModel):
+    user_answer: str
+    ideal_answer: str
 
-    model_config = {
-        "json_schema_extra": {
-            "examples": [
-                {
-                    "role": "Full Stack Developer",
-                    "question": "Explain SQL vs NoSQL",
-                    "answer": "SQL is relational and NoSQL is non-relational. SQL uses tables.",
-                    "duration_seconds": 45
-                }
-            ]
-        }
-    }
-
-class EvaluateAnswerResponse(BaseModel):
-    score: int
-    confidence: int
-    keyword_match_score: int
-    filler_word_count: int
-    pause_count: int
-    sentiment: str
-    feedback: List[str]
-
-@router.post("/evaluate-answer", response_model=EvaluateAnswerResponse)
-def evaluate_answer(data: EvaluateAnswerRequest = Body(...)):
-    if data.duration_seconds < 0:
-        raise HTTPException(status_code=400, detail="duration_seconds cannot be negative")
-        
-    # We allow empty answers to be evaluated as '0' score natively in the engine, so no strict length boundary unless None
-    if data.answer is None:
-        raise HTTPException(status_code=400, detail="Answer string cannot be null")
-        
-    results = evaluate_response(
-        role=data.role,
-        question=data.question,
-        answer=data.answer,
-        duration_seconds=data.duration_seconds
-    )
-    
-    return EvaluateAnswerResponse(**results)
+@router.post("/evaluate-answer")
+def evaluate(req: EvalRequest):
+    # Returns dynamic similarity score + feedback parsing JSON from evaluator
+    result_str = evaluate_answer(req.user_answer, req.ideal_answer)
+    return json.loads(result_str)
