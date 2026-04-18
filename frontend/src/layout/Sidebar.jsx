@@ -7,7 +7,8 @@ export default function Sidebar() {
     { name: 'Mock Interview', path: '/interview', icon: MessageSquare },
     { name: 'Role Match', path: '/role-suggestions', icon: Briefcase },
     { name: 'Resume Analyzer', path: '/resume', icon: FileText },
-    { name: 'Profile', path: '/settings', icon: Settings },
+    { name: 'Profile', path: '/profile', icon: Users },
+    { name: 'Settings', path: '/settings', icon: Settings },
   ];
 
   return (

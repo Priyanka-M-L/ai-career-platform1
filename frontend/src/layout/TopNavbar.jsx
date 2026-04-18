@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Search, User, LogOut } from 'lucide-react';
+import { Bell, Search, User, LogOut, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import NotificationPanel from '../components/NotificationPanel';
 
@@ -59,14 +59,32 @@ export default function TopNavbar() {
           </div>
 
           {showProfile && (
-             <div className="absolute right-0 mt-3 w-48 glass-card !p-2 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2">
+              <div className="absolute right-0 mt-3 w-56 glass-card !p-2 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 border border-outline-variant/20">
+                <div className="px-4 py-3 border-b border-outline-variant/10 mb-2">
+                  <p className="text-sm font-bold text-on-surface">{user.name || "Alex Rivera"}</p>
+                  <p className="text-xs text-on-surface-variant truncate">{user.email || "alex@example.com"}</p>
+                </div>
                 <button 
-                  onClick={handleLogout} 
-                  className="w-full text-left px-4 py-2 text-sm text-error hover:bg-error/10 transition-colors rounded-lg flex items-center gap-2 font-medium"
+                  onClick={() => { setShowProfile(false); navigate('/profile'); }} 
+                  className="w-full text-left px-4 py-2 text-sm text-on-surface hover:bg-surface-container-high transition-colors rounded-lg flex items-center gap-2 font-medium mb-1"
                 >
-                  <LogOut className="w-4 h-4" /> Logout
+                  <User className="w-4 h-4" /> My Profile
                 </button>
-             </div>
+                <button 
+                  onClick={() => { setShowProfile(false); navigate('/settings'); }} 
+                  className="w-full text-left px-4 py-2 text-sm text-on-surface hover:bg-surface-container-high transition-colors rounded-lg flex items-center gap-2 font-medium mb-2"
+                >
+                  <Settings className="w-4 h-4" /> Account Settings
+                </button>
+                <div className="border-t border-outline-variant/10 pt-2">
+                  <button 
+                    onClick={handleLogout} 
+                    className="w-full text-left px-4 py-2 text-sm text-error hover:bg-error/10 transition-colors rounded-lg flex items-center gap-2 font-medium"
+                  >
+                    <LogOut className="w-4 h-4" /> Logout
+                  </button>
+                </div>
+              </div>
           )}
         </div>
       </div>

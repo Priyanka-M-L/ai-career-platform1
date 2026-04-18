@@ -7,6 +7,12 @@ import ResumeAnalyzer from './pages/ResumeAnalyzer';
 import RoleSuggestions from './pages/RoleSuggestions';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import CareerSuggestions from './pages/CareerSuggestions';
+import Profile from './pages/Profile';
+import Settings from './pages/Settings';
+import EditProfile from './pages/EditProfile';
 
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
@@ -22,6 +28,8 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         
         {/* Protected Dashboard Routes */}
         <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
@@ -29,7 +37,10 @@ function App() {
           <Route path="/interview" element={<MockInterview />} />
           <Route path="/resume" element={<ResumeAnalyzer />} />
           <Route path="/role-suggestions" element={<RoleSuggestions />} />
-          <Route path="/settings" element={<div className="p-8"><h1 className="text-3xl text-on-surface">Settings (Coming Soon)</h1></div>} />
+          <Route path="/career-suggestions" element={<CareerSuggestions />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/edit-profile" element={<EditProfile />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>
