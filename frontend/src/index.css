@@ -1,53 +1,34 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-background text-on-surface font-inter m-0 min-h-screen antialiased;
+  :root {
+    --background: #F8FAFC;
+    --card: #FFFFFF;
+    --primary: #6366F1;
+    --accent: #8B5CF6;
+    --text: #0F172A;
+    --border: #E2E8F0;
   }
-  
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-manrope font-semibold text-on-background;
+
+  .dark {
+    --background: #0F172A;
+    --card: #1E293B;
+    --primary: #6366F1;
+    --accent: #8B5CF6;
+    --text: #F1F5F9;
+    --border: #334155; /* Slightly adjusted border for dark theme for better visibility compared to E2E8F0 which is too light for dark mode */
+  }
+
+  body {
+    @apply bg-background text-text transition-colors duration-200 antialiased font-inter;
   }
 }
 
+/* Base custom classes to save writing repetitive tailwind */
 @layer components {
-  /* Glass & Gradient Styles defined in Luminous Architect */
   .glass-card {
-    @apply bg-surface-variant/40 backdrop-blur-[20px] rounded-2rem p-8 border border-outline-variant/15;
-  }
-  
-  .glass-panel {
-    @apply bg-surface-container-low/80 backdrop-blur-xl border border-outline-variant/15;
-  }
-
-  /* Progress bars or glowing paths */
-  .glow-effect {
-    box-shadow: 0 0 40px 8px rgba(139, 92, 246, 0.08); /* Primary color low opacity */
-  }
-
-  .ambient-shadow {
-    box-shadow: 0 10px 40px rgba(223, 228, 254, 0.04); /* On-surface low opacity */
-  }
-
-  /* Custom Buttons */
-  .btn-primary {
-    @apply bg-gradient-to-r from-primary to-secondary text-surface-container-lowest font-inter font-medium px-8 py-3 rounded-3rem transition-transform hover:scale-105 active:scale-95;
-  }
-  
-  .btn-secondary {
-    @apply bg-surface-container-highest text-primary font-inter font-medium px-8 py-3 rounded-3rem border border-transparent hover:border-outline-variant/15 transition-all;
-  }
-
-  .btn-tertiary {
-    @apply text-primary font-inter font-medium relative hover:after:w-full after:w-0 after:h-px after:bg-primary after:absolute after:-bottom-1 after:left-1/2 after:-translate-x-1/2 after:transition-all after:duration-300;
-  }
-
-  /* Input fields */
-  .input-ghost {
-    @apply bg-surface-container-low border-b border-outline-variant/15 focus:border-primary/40 focus:outline-none transition-colors px-4 py-3 text-on-surface w-full rounded-t-lg;
+    @apply bg-card border border-border rounded-xl shadow-sm;
   }
 }

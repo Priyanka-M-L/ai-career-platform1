@@ -1,9 +1,20 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
-from app.services.auth_service import create_user, authenticate_user, generate_token
+import re
+from app.services.auth_service import create_user, authenticate_user, generate_token, users_db
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+def is_valid_email(email: str) -> bool:
+    pattern = r'^[\w\.-]+@[\w\.-]+\.\w+$'
+    return bool(re.match(pattern, email))
+
+def find_user_by_email(email: str):
+    for u in users_db:
+        if u['email'] == email:
+            return u
+    return None
 
 class SignupRequest(BaseModel):
     name: str
@@ -17,6 +28,17 @@ class LoginRequest(BaseModel):
 
 @router.post("/signup")
 async def register(req: SignupRequest):
+    if not is_valid_email(req.email):
+        raise HTTPException(status_code=400, detail="Invalid email format")
+        
+    existing_user = find_user_by_email(req.email)
+    
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Email already exists. Please login instead."
+        )
+
     try:
         user = create_user(req.name, req.email, req.password)
         token_data = generate_token(user['id'])

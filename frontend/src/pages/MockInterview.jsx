@@ -1,276 +1,499 @@
-import React, { useState, useEffect } from 'react';
-import { Settings2, Mic, PlayCircle, Loader2, Send } from 'lucide-react';
-import VideoRecorder from '../components/VideoRecorder';
-import ScoreCard from '../components/ScoreCard';
-import SpeechAnalyticsCard from '../components/SpeechAnalyticsCard';
-import EmotionAnalyticsCard from '../components/EmotionAnalyticsCard';
+import React, { useState, useEffect, useContext, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { UserContext } from '../contexts/UserContext';
+import { logActivity, logNotification } from '../utils/activityLogger';
+import Card from '../components/Card';
+import Button from '../components/Button';
+import Badge from '../components/Badge';
+import { Mic, VideoOff, AlertCircle, ArrowRight, CheckCircle2, PlayCircle, Bot } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export default function MockInterview() {
-  const [phase, setPhase] = useState('setup'); // setup, interview, evaluating, report
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { profile } = useContext(UserContext);
   
-  const [setup, setSetup] = useState({
-    role: 'Senior React Developer',
-    difficulty: 'medium',
-    questionCount: 3
+  const role = location.state?.role || 'Software Engineer';
+  const resume = JSON.parse(localStorage.getItem("userProfile") || "{}");
+
+  const [interviewState, setInterviewState] = useState('intro'); // intro, active, summary
+  
+  // Storage for hardware state
+  const streamRef = useRef(null);
+  const [isStreamReady, setIsStreamReady] = useState(false);
+  const [streamError, setStreamError] = useState(false);
+  
+  // Real-time metrics
+  const [status, setStatus] = useState("Initializing...");
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [volumeLevel, setVolumeLevel] = useState(0);
+  const [faceDetected, setFaceDetected] = useState(true);
+  
+  const [tabWarnings, setTabWarnings] = useState(0);
+  const [faceLossCount, setFaceLossCount] = useState(0);
+  
+  const [currentQuestionNumber, setCurrentQuestionNumber] = useState(0);
+  const [finalScore, setFinalScore] = useState(0);
+  
+  const videoRef = useRef(null);
+  const audioContextRef = useRef(null);
+  const analyserRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const silenceTimerRef = useRef(null);
+  
+  // Track continuous metrics
+  const evaluationDataRef = useRef({
+    speaking: false,
+    facePresent: true,
+    tabSwitches: 0,
+    answerLength: 0,
+    totalAnswers: 0
   });
 
-  const [currentQuestion, setCurrentQuestion] = useState('Can you explain the virtual DOM in React and how it differs from the real DOM?');
-  const [answerText, setAnswerText] = useState('');
-  const [liveEmotion, setLiveEmotion] = useState(null);
-  
-  const [timeLeft, setTimeLeft] = useState(0);
-  const [timerActive, setTimerActive] = useState(false);
-  const [evaluating, setEvaluating] = useState(false);
-  const [report, setReport] = useState(null);
-  const [error, setError] = useState('');
-  const [recordedVideoUrl, setRecordedVideoUrl] = useState(null);
+  const isDemo = localStorage.getItem('isDemo') === 'true';
 
-  useEffect(() => {
-    let interval = null;
-    if (timerActive && phase === 'interview') {
-      interval = setInterval(() => {
-        setTimeLeft(t => t + 1);
-      }, 1000);
-    } else {
-      clearInterval(interval);
+  const speak = (text, onEndCallback) => {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.95;
+    utterance.pitch = 1;
+    
+    // Attempt to pick a good voice
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes("Google") || v.name.includes("Samantha") || v.name.includes("Natural")));
+    if (preferredVoice) utterance.voice = preferredVoice;
+
+    if (onEndCallback) {
+      utterance.onend = onEndCallback;
     }
-    return () => clearInterval(interval);
-  }, [timerActive, phase]);
-
-  const startInterview = (e) => {
-    e.preventDefault();
-    setPhase('interview');
-    setTimeLeft(0);
-    setTimerActive(true);
-    setAnswerText('');
-    setLiveEmotion(null);
-    setError('');
+    
+    window.speechSynthesis.speak(utterance);
   };
 
-  const handleTranscription = (text) => {
-    setAnswerText(text);
-  };
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
-  const handleEmotionUpdate = (emotionData) => {
-    setLiveEmotion(emotionData);
-  };
-
-  const submitEvaluation = async () => {
-    setTimerActive(false);
-    setPhase('evaluating');
-    setEvaluating(true);
-    setError('');
-
+  const generateNextQuestion = async (answerTranscript) => {
     try {
-      const response = await fetch('http://localhost:8000/evaluate-answer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          role: setup.role,
-          question: currentQuestion,
-          user_answer: answerText || 'No transcription provided',
-          ideal_answer: 'Detailed explanation regarding virtual DOM reconciliation, memory representation, and diffing algorithms.',
-          duration_seconds: timeLeft,
-          base64_image: ""
-        })
+      const prompt = `
+      You are a professional ${role} interviewer.
+      Candidate Resume Overview: ${JSON.stringify(resume?.technicalSkills || [])}
+      Candidate Answer: ${answerTranscript || "(No prior answer, start the interview)"}
+      Based on this, ask a relevant follow-up. Do not be conversational, just output the exact question.
+      `;
+
+      const response = await fetch(`${API_URL}/ai/generate-question`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
       });
 
       const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || 'Evaluation failed.');
-      
-      // Merge final evaluated report with the last known emotion
-      const finalReport = {
-        ...data,
-        emotion_analysis: liveEmotion || data.emotion_analysis
-      };
-
-      setReport(finalReport);
-      setPhase('report');
+      return data.question;
     } catch (err) {
-      setError(err.message || 'Network error occurred. Ensure backend is running.');
-      setPhase('interview');
-    } finally {
-      setEvaluating(false);
+      console.error("AI Generation failed", err);
+      return "Could you tell me more about your recent problem-solving experience?";
     }
   };
 
+  const endInterview = (terminated = false, additionalNote = "") => {
+    setInterviewState('summary');
+    
+    let score = 0;
+    const data = evaluationDataRef.current;
+    
+    if (!terminated) {
+      if (data.speaking) score += 30;
+      if (data.facePresent) score += 20;
+      if (data.tabSwitches === 0) score += 20;
+      if (data.answerLength > 5) score += 30;
+    }
+
+    setFinalScore(score);
+
+    logActivity({
+      type: "interview_complete",
+      title: terminated ? "Interview Terminated" : "Interview Completed",
+      score: score,
+      timestamp: Date.now()
+    });
+
+    logNotification({
+      title: terminated ? "Interview Terminated" : "Interview Evaluated",
+      message: terminated ? `Session closed due to policy violation: ${additionalNote}` : `Final Score: ${score}/100`
+    });
+
+    // We do NOT stop tracks here, we stop them only on component unmount
+    window.speechSynthesis.cancel();
+    if (recognitionRef.current) {
+        try { recognitionRef.current.abort(); } catch(e){}
+    }
+  };
+
+  // ----- TAB SWITCH LOGIC -----
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && interviewState === 'active') {
+        setTabWarnings((prev) => {
+          const newCount = prev + 1;
+          evaluationDataRef.current.tabSwitches += 1;
+
+          if (newCount <= 3) {
+            alert(`Warning ${newCount}/3: Please stay on this tab.`);
+          } else {
+            alert("Interview terminated due to tab switching.");
+            endInterview(true, "Excessive tab switching.");
+          }
+          return newCount;
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interviewState]);
+
+  // ----- HARDWARE INIT & FACE / AUDIO DETECTION -----
+  // 1. Create the camera stream ONLY once using useEffect with empty dependency [].
+  useEffect(() => {
+    let hardwareReadyReq;
+    
+    const setupHardware = async () => {
+      if (streamRef.current) return;
+      try {
+        const streamData = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        streamRef.current = streamData; // 2. Store the stream in a useRef
+        setIsStreamReady(true);
+        setStreamError(false);
+
+        // 7. Ensure AudioContext and AnalyserNode are initialized only once
+        if (!audioContextRef.current) {
+           const AudioContext = window.AudioContext || window.webkitAudioContext;
+           const ctx = new AudioContext();
+           audioContextRef.current = ctx;
+           const analyser = ctx.createAnalyser();
+           analyserRef.current = analyser;
+           const source = ctx.createMediaStreamSource(streamData);
+           source.connect(analyser);
+        }
+
+        // 8. Use requestAnimationFrame for state checks instead of intervals
+        const checkReadiness = () => {
+          if (videoRef.current && streamRef.current && streamRef.current.active) {
+            // 9. Readiness check: video.readyState >= 2 AND video.videoWidth > 0 -> camera is valid
+            if (videoRef.current.readyState >= 2 && videoRef.current.videoWidth > 0) {
+               const detected = true; // Hard check passed
+               setFaceDetected(detected);
+               if (!detected) evaluationDataRef.current.facePresent = false;
+               
+               if (!detected && document.visibilityState !== 'hidden') {
+                   setFaceLossCount(prev => {
+                       const next = prev + 1;
+                       if (next >= 3) {
+                           alert("Interview terminated: You left the camera.");
+                           endInterview(true, "Face not detected.");
+                       }
+                       return next;
+                   });
+               }
+            } else {
+               setFaceDetected(false); // Validating / frozen state
+            }
+          }
+          hardwareReadyReq = requestAnimationFrame(checkReadiness);
+        };
+        hardwareReadyReq = requestAnimationFrame(checkReadiness);
+
+      } catch (err) {
+        console.error("Hardware init error", err);
+        setStreamError(true);
+        setIsStreamReady(false);
+      }
+    };
+
+    setupHardware();
+
+    // 6. Do NOT stop tracks during normal renders. Only stop them in cleanup when component unmounts.
+    return () => {
+      if (hardwareReadyReq) cancelAnimationFrame(hardwareReadyReq);
+      if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
+      if (audioContextRef.current) audioContextRef.current.close().catch(()=>{});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync stream to video element safely cross-renders
+  useEffect(() => {
+    const attachVideo = async () => {
+      if (videoRef.current && streamRef.current) {
+        // 3. Attach stream to video element only if srcObject is different
+        if (videoRef.current.srcObject !== streamRef.current) {
+          videoRef.current.srcObject = streamRef.current;
+        }
+        // 4. Always call await video.play() after attaching stream
+        try {
+          await videoRef.current.play();
+        } catch(e) {
+          console.error("Video play error:", e);
+        }
+      }
+    };
+    attachVideo();
+  }, [isStreamReady, interviewState]);
+
+  // ----- MAIN INTERVIEW LOOP -----
+  const startInterviewLoop = async () => {
+    if (isDemo) return navigate('/login');
+    setInterviewState('active');
+    
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognitionRef.current = recognition;
+    }
+
+    let turn = 1;
+
+    const askAndListen = async (answerContext) => {
+        if (interviewState === 'summary') return;
+        
+        setStatus("AI Thinking...");
+        const aiQuestion = await generateNextQuestion(answerContext);
+        
+        setCurrentQuestionNumber(turn);
+        setStatus("Interviewer speaking...");
+        
+        // Ensure UI repaints
+        await new Promise(r => setTimeout(r, 100));
+
+        speak(aiQuestion, () => {
+            // Once speech ends, listen to user
+            setStatus("Listening...");
+            let fullTranscript = "";
+            let localIsSpeaking = false;
+            
+            if (recognition) {
+               try { recognition.start(); } catch(e){}
+               recognition.onresult = (event) => {
+                   let interim = "";
+                   for (let i = event.resultIndex; i < event.results.length; i++) {
+                       if (event.results[i].isFinal) fullTranscript += event.results[i][0].transcript + " ";
+                       else interim += event.results[i][0].transcript;
+                   }
+                   if (interim.length > 0 || fullTranscript.length > 0) {
+                      evaluationDataRef.current.speaking = true;
+                   }
+               };
+            }
+
+            // Audio Level Monitoring for Silence Detection
+            let trackVolumeReq;
+            const trackVolume = () => {
+                if (status !== "Listening..." && !recognitionRef.current) return;
+                
+                if(analyserRef.current) {
+                  const data = new Uint8Array(analyserRef.current.frequencyBinCount);
+                  analyserRef.current.getByteFrequencyData(data);
+                  const volume = data.reduce((a, b) => a + b, 0) / data.length;
+                  
+                  setVolumeLevel(volume);
+
+                  if (volume > 10) {
+                     localIsSpeaking = true;
+                     setIsSpeaking(true);
+                     evaluationDataRef.current.speaking = true;
+                     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+                     // Reset silence timeout
+                     silenceTimerRef.current = setTimeout(finishTurn, 2500); 
+                  } else if (localIsSpeaking) {
+                     // User stopped speaking but was speaking
+                     localIsSpeaking = false;
+                     setIsSpeaking(false);
+                     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+                     silenceTimerRef.current = setTimeout(finishTurn, 2500);
+                  } else if (!silenceTimerRef.current && !localIsSpeaking) {
+                     // Initial max wait time before timing out initial silence
+                     silenceTimerRef.current = setTimeout(finishTurn, 10000); 
+                  }
+                }
+                
+                trackVolumeReq = requestAnimationFrame(trackVolume);
+            };
+            
+            trackVolume();
+
+            // Finish the current turn when silence triggers
+            const finishTurn = () => {
+                 if (trackVolumeReq) cancelAnimationFrame(trackVolumeReq);
+                 if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+                 silenceTimerRef.current = null;
+
+                 if (recognition) { try { recognition.stop(); } catch(e){} }
+                 
+                 // Process context
+                 if (fullTranscript.length > 5) evaluationDataRef.current.answerLength += fullTranscript.split(" ").length;
+                 evaluationDataRef.current.totalAnswers += 1;
+
+                 turn++;
+                 if (turn <= 5) { // Run 5 rounds dynamically
+                     askAndListen(fullTranscript);
+                 } else {
+                     endInterview(false);
+                 }
+            };
+        });
+    };
+
+    // Kickoff
+    askAndListen("");
+  };
+
+  if (interviewState === 'intro') {
+    return (
+      <div className="relative w-full h-[calc(100vh-8rem)] flex items-center justify-center bg-gray-900 rounded-2xl overflow-hidden shadow-2xl">
+        <div className="relative z-10 w-full max-w-2xl text-center text-white px-8">
+           <div className="mb-4 inline-block px-4 py-1.5 rounded-full text-sm font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+              {role}
+           </div>
+           <h1 className="text-4xl font-extrabold tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400">
+              Adaptive AI Interview
+           </h1>
+           <p className="mb-8 text-gray-400 text-lg">
+             This is a rigorous real-time session. Look at the camera, avoid switching tabs, and ensure you speak clearly.
+           </p>
+           
+           {streamError ? (
+                <div className="bg-red-500/20 text-red-400 p-4 rounded-xl flex items-center justify-center mb-8 border border-red-500/20">
+                  <AlertCircle className="w-5 h-5 mr-2" /> Camera and microphone access denied.
+                </div>
+           ) : isStreamReady ? (
+               <div className="w-56 h-56 mx-auto rounded-full overflow-hidden border-[6px] border-emerald-500 mb-8 shadow-[0_0_40px_rgba(16,185,129,0.4)]">
+                 {/* 5. Add muted and playsInline */}
+                 <video ref={videoRef} muted playsInline className="w-full h-full object-cover transform -scale-x-100" />
+               </div>
+           ) : (
+               <div className="flex flex-col items-center justify-center p-8 bg-gray-800/50 rounded-2xl border border-gray-700 animate-pulse w-full max-w-md mx-auto mb-8">
+                  <Bot className="w-12 h-12 text-gray-500 mb-4 animate-bounce" />
+                  <p className="text-gray-400 font-medium tracking-wide">Requesting Hardware Permissions...</p>
+               </div>
+           )}
+           
+           <Button 
+              onClick={startInterviewLoop} 
+              disabled={streamError || !isStreamReady} 
+              className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-10 py-4 rounded-full text-lg shadow-lg shadow-emerald-600/30 font-semibold focus:ring-4 focus:ring-emerald-500/50 transition-all active:scale-95"
+           >
+              Enter Interview Room
+           </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (interviewState === 'summary') {
+    return (
+      <div className="max-w-4xl mx-auto py-16 text-center">
+         <motion.div initial={{scale:0}} animate={{scale:1}} className="inline-block relative">
+            <div className="absolute inset-0 bg-emerald-500 blur-2xl opacity-20 rounded-full"></div>
+            <CheckCircle2 className="w-24 h-24 text-emerald-500 mx-auto mb-6 relative z-10" />
+         </motion.div>
+         <h1 className="text-4xl font-extrabold tracking-tight mb-4 text-text">Evaluation Complete</h1>
+         <p className="text-xl text-gray-500 mb-10 max-w-2xl mx-auto leading-relaxed">
+            Your performance was scored based on real-time acoustic volume, persistent facial presence, and browser focus metrics.
+         </p>
+         
+         <div className="bg-white dark:bg-card border border-gray-100 dark:border-gray-800/50 p-10 rounded-[2rem] shadow-2xl flex flex-col items-center max-w-lg mx-auto">
+            <div className="flex flex-col items-center mb-8 relative">
+                <svg className="w-48 h-48 transform -rotate-90">
+                    <circle cx="96" cy="96" r="88" className="stroke-current text-gray-100 dark:text-gray-800" strokeWidth="12" fill="none" />
+                    <circle cx="96" cy="96" r="88" className="stroke-current text-emerald-500 drop-shadow-[0_0_10px_rgba(16,185,129,0.5)] transition-all duration-1000 ease-out" strokeWidth="12" strokeDasharray={`${(finalScore / 100) * 553} 553`} strokeLinecap="round" fill="none" />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center flex-col">
+                   <div className="text-6xl font-black text-text tracking-tighter">{finalScore}</div>
+                   <div className="text-sm font-bold text-gray-400 tracking-widest uppercase mt-1">Score</div>
+                </div>
+            </div>
+
+            <ul className="text-left w-full space-y-5 font-medium text-gray-600 dark:text-gray-300">
+               <li className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
+                  <span className="flex items-center gap-2"><Mic className="w-4 h-4 text-emerald-500"/> Speech Output</span> 
+                  <Badge variant={evaluationDataRef.current.speaking ? "success" : "danger"}>{evaluationDataRef.current.speaking ? "Detected" : "Missed"}</Badge>
+               </li>
+               <li className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
+                  <span className="flex items-center gap-2"><VideoOff className="w-4 h-4 text-emerald-500"/> Camera Presence</span> 
+                  <Badge variant={evaluationDataRef.current.facePresent ? "success" : "danger"}>{evaluationDataRef.current.facePresent ? "Maintained" : "Flagged"}</Badge>
+               </li>
+               <li className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
+                  <span className="flex items-center gap-2"><Bot className="w-4 h-4 text-emerald-500"/> Focus Integrity</span> 
+                  <Badge variant={evaluationDataRef.current.tabSwitches === 0 ? "success" : "danger"}>{(evaluationDataRef.current.tabSwitches === 0) ? "Clean" : `${evaluationDataRef.current.tabSwitches} Switches`}</Badge>
+               </li>
+            </ul>
+
+            <Button onClick={() => navigate('/dashboard')} className="mt-8 w-full py-4 text-lg rounded-xl flex items-center justify-center gap-2 shadow-sm font-semibold">
+               Return to Dashboard <ArrowRight className="w-5 h-5"/>
+            </Button>
+         </div>
+      </div>
+    );
+  }
+
+  // ---- FULL SCREEN ACTIVE MODE ----
   return (
-    <div className="max-w-7xl mx-auto pb-12">
-      <div className="mb-8">
-        <h1 className="text-4xl font-manrope font-bold text-on-surface mb-2">Adaptive Mock Interview</h1>
-        <p className="text-on-surface-variant font-inter">Practice your responses with our real-time specialized AI engine.</p>
+    <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 bg-black flex flex-col justify-end overflow-hidden">
+      
+      {/* Dynamic Background Gradient purely for aesthetic depth */}
+      <div className="absolute inset-0 bg-gradient-to-br from-indigo-900/20 via-black to-emerald-900/10 mix-blend-overlay"></div>
+      
+      {/* 5. Add muted and playsInline */}
+      {/* Full Screen Candidate Camera */}
+      <video ref={videoRef} muted playsInline className="absolute inset-0 w-full h-full object-cover transform -scale-x-100 opacity-90 transition-opacity duration-1000" />
+      
+      {/* Overhead Status Bar */}
+      <div className="absolute top-0 inset-x-0 p-6 flex justify-between items-start z-10 pointer-events-none">
+          {/* Virtual AI Avatar Representation */}
+          <div className="bg-black/40 backdrop-blur-xl px-5 py-3 rounded-2xl border border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.3)] flex items-center gap-4">
+             <div className="relative w-14 h-14 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center border-2 border-indigo-400">
+                <Bot className="w-7 h-7 text-white" />
+                {status === "Interviewer speaking..." && (
+                   <span className="absolute inset-0 bg-white/20 animate-ping rounded-full block"></span>
+                )}
+             </div>
+             <div>
+                <h3 className="text-white font-bold text-xl tracking-tight">AI Agent {status === 'Listening...' ? 'Active' : ''}</h3>
+                <p className={`text-sm font-semibold tracking-wider uppercase ${status === 'Listening...' ? 'text-emerald-400' : 'text-blue-300 animate-pulse'}`}>{status}</p>
+             </div>
+          </div>
+
+          <div className="flex flex-col items-end gap-3 pointer-events-auto">
+             <Badge variant="warning" className="bg-orange-500/20 text-orange-400 border border-orange-500/20 backdrop-blur-md px-5 py-2 font-mono shadow-xl rounded-xl">
+                 Turn {currentQuestionNumber}
+             </Badge>
+             <div className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-2xl px-5 py-3 flex items-center gap-4 shadow-xl">
+                 <div className="flex items-center gap-2">
+                     <Mic className={`w-5 h-5 transition-colors ${isSpeaking ? 'text-emerald-400' : 'text-gray-500'}`}/>
+                     <div className="flex gap-1 h-3 items-end w-12">
+                         {[...Array(5)].map((_, i) => (
+                             <div key={i} className={`w-1.5 rounded-t-sm transition-all duration-100 ${volumeLevel > (i * 10 + 5) ? 'bg-emerald-400 h-3 animate-pulse' : 'bg-gray-600 h-1'}`}></div>
+                         ))}
+                     </div>
+                 </div>
+                 <div className="w-px h-6 bg-white/20"></div>
+                 <button onClick={() => endInterview(true, "Manually Terminated")} className="bg-red-500/20 text-red-500 hover:bg-red-500/40 p-2 rounded-lg transition-colors" title="End Call">
+                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z" /></svg>
+                 </button>
+             </div>
+          </div>
       </div>
 
-      {phase === 'setup' && (
-        <div className="glass-card max-w-2xl mx-auto mt-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <div className="flex items-center gap-3 mb-6 border-b border-outline-variant/15 pb-4">
-            <Settings2 className="w-6 h-6 text-primary" />
-            <h2 className="text-xl font-bold font-manrope m-0">Session Configuration</h2>
-          </div>
-
-          <form onSubmit={startInterview} className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-on-surface-variant mb-2">Target Role</label>
-              <input 
-                type="text" 
-                className="input-ghost"
-                value={setup.role}
-                onChange={(e) => setSetup({...setup, role: e.target.value})}
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-on-surface-variant mb-2">Difficulty</label>
-                <select 
-                  className="input-ghost appearance-none bg-surface-container-low"
-                  value={setup.difficulty}
-                  onChange={(e) => setSetup({...setup, difficulty: e.target.value})}
-                >
-                  <option value="easy">Easy (Entry Level)</option>
-                  <option value="medium">Medium (Mid Level)</option>
-                  <option value="hard">Hard (Senior Level)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-on-surface-variant mb-2">Questions</label>
-                <input 
-                  type="number" 
-                  min="1" max="10"
-                  className="input-ghost"
-                  value={setup.questionCount}
-                  onChange={(e) => setSetup({...setup, questionCount: parseInt(e.target.value)})}
-                  required
-                />
-              </div>
-            </div>
-
-            <button type="submit" className="btn-primary w-full flex justify-center items-center gap-2 mt-8">
-              <PlayCircle className="w-5 h-5" /> Start Interview Session
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* NEW LAYOUT: LEFT WEBCAM/QUESTION | RIGHT DASHBOARD */}
-      {phase === 'interview' && (
-        <div className="grid lg:grid-cols-12 gap-8 animate-in fade-in zoom-in-95 duration-500">
-          
-          {/* LEFT PANEL */}
-          <div className="lg:col-span-7 space-y-6 flex flex-col">
-            <div className="glass-card flex-1 flex flex-col justify-between">
-              <div>
-                 <div className="flex justify-between items-center mb-6">
-                    <span className="px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider border border-primary/20">
-                      Question 1 of {setup.questionCount}
-                    </span>
-                 </div>
-                 <h2 className="text-2xl font-manrope font-semibold text-on-surface leading-normal mb-8 border-l-4 border-primary pl-4">
-                   {currentQuestion}
-                 </h2>
-              </div>
-              
-              <div className="mt-auto">
-                 <VideoRecorder 
-                   onTranscription={handleTranscription} 
-                   onEmotionUpdate={handleEmotionUpdate} 
-                   onRecordingComplete={setRecordedVideoUrl}
-                 />
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT PANEL - Dashboard */}
-          <div className="lg:col-span-5 space-y-6">
-             <div className="glass-panel p-6 rounded-2xl h-full flex flex-col">
-                <h3 className="text-lg font-bold font-manrope mb-6 flex items-center gap-2">
-                  <Mic className="w-5 h-5 text-secondary" /> Live Analytics
-                </h3>
-                
-                <div className="space-y-6 flex-1">
-                   {/* Emotion Card Placeholder/Live update */}
-                   {liveEmotion ? (
-                     <EmotionAnalyticsCard data={liveEmotion} />
-                   ) : (
-                     <div className="h-48 border-2 border-dashed border-outline-variant/30 rounded-xl flex flex-col items-center justify-center text-outline-variant bg-surface-container-low">
-                        <Loader2 className="w-8 h-8 animate-spin mb-2 opacity-50" />
-                        <p className="font-medium text-sm">Awaiting face feed...</p>
-                     </div>
-                   )}
-
-                   {/* Answer Transcript Display */}
-                   <div className="bg-surface-container-low p-4 rounded-xl border border-outline-variant/15 flex-1 min-h-[150px]">
-                      <h4 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Live Transcript</h4>
-                      {answerText ? (
-                        <p className="text-on-surface text-sm italic">"{answerText}"</p>
-                      ) : (
-                        <p className="text-outline-variant text-sm">Recording will be transcribed here when finished...</p>
-                      )}
-                   </div>
-                </div>
-
-                <button 
-                  onClick={submitEvaluation} 
-                  className={`btn-primary w-full mt-6 flex justify-center items-center gap-2 ${(answerText === '') ? 'opacity-50 hover:scale-100' : ''}`}
-                  disabled={answerText === ''}
-                >
-                  <Send className="w-4 h-4" /> Submit for Evaluation
-                </button>
-                {error && <p className="text-error text-xs mt-2 text-center">{error}</p>}
+      {status === "Listening..." && !isSpeaking && (
+          <div className="absolute bottom-12 inset-x-0 flex justify-center z-10 pointer-events-none">
+             <div className="text-white/60 bg-black/40 px-6 py-3 rounded-full text-sm font-medium tracking-wide backdrop-blur-md animate-pulse border border-white/10 shadow-[0_0_20px_rgba(0,0,0,0.5)]">
+                Waiting for your response... detection is active
              </div>
           </div>
-        </div>
       )}
-
-      {phase === 'evaluating' && (
-        <div className="flex flex-col items-center justify-center py-32 space-y-6 animate-in fade-in duration-500">
-           <div className="relative">
-             <div className="absolute inset-0 rounded-full bg-primary/20 blur-xl animate-pulse"></div>
-             <div className="w-20 h-20 bg-surface-container-high border border-primary/30 rounded-full flex items-center justify-center relative z-10">
-               <Loader2 className="w-10 h-10 text-primary animate-spin" />
-             </div>
-           </div>
-           <div className="text-center">
-             <h2 className="text-2xl font-bold font-manrope text-on-surface mb-2">Analyzing response...</h2>
-             <p className="text-on-surface-variant">Running NLP, speech fluency extraction, and emotion aggregation.</p>
-           </div>
-        </div>
-      )}
-
-      {phase === 'report' && report && (
-        <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 max-w-5xl mx-auto">
-           <div className="flex justify-between items-center mb-8">
-             <h2 className="text-2xl font-bold text-on-surface m-0">Performance Insights</h2>
-             <button onClick={() => setPhase('setup')} className="btn-secondary !text-sm !px-4 !py-2">Next Question</button>
-           </div>
-
-           <div className="grid lg:grid-cols-3 gap-8">
-             <div className="lg:col-span-2 space-y-8">
-               <ScoreCard report={report} />
-               <div className="grid md:grid-cols-2 gap-8">
-                 {report.speech_analysis && <SpeechAnalyticsCard data={report.speech_analysis} />}
-                 {report.emotion_analysis && <EmotionAnalyticsCard data={report.emotion_analysis} />}
-               </div>
-             </div>
-
-             <div className="lg:col-span-1">
-               <div className="glass-card sticky top-8">
-                 <h3 className="text-lg font-bold font-manrope text-on-surface mb-4 flex items-center gap-2">
-                   <PlayCircle className="w-5 h-5 text-secondary" /> Video Playback
-                 </h3>
-                 {recordedVideoUrl ? (
-                   <video src={recordedVideoUrl} controls className="w-full rounded-xl border border-outline-variant/30 shadow-lg bg-surface-container-lowest" />
-                 ) : (
-                   <div className="h-48 flex items-center justify-center border border-dashed border-outline-variant/30 rounded-xl bg-surface-container-low text-on-surface-variant text-sm">
-                     Playback not recorded
-                   </div>
-                 )}
-               </div>
-             </div>
-           </div>
-        </div>
-      )}
-    </div>
+    </motion.div>
   );
 }

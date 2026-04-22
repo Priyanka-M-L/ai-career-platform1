@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Save, X, User as UserIcon } from 'lucide-react';
+import { logActivity } from '../utils/activityLogger';
 
 export default function EditProfile() {
   const navigate = useNavigate();
@@ -51,6 +52,13 @@ export default function EditProfile() {
       const existingUser = JSON.parse(localStorage.getItem('user') || '{}');
       const updatedUser = { ...existingUser, ...formData };
       localStorage.setItem('user', JSON.stringify(updatedUser));
+      
+      logActivity({
+        type: "profile_update",
+        title: "Profile Updated",
+        description: "You successfully updated your profile information.",
+        status: "success"
+      });
       
       navigate('/profile');
     } catch (err) {

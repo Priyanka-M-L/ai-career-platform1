@@ -1,15 +1,23 @@
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopNavbar from './TopNavbar';
+import { AlertTriangle } from 'lucide-react';
 
 export default function AppLayout() {
+  const isDemo = localStorage.getItem('isDemo') === 'true';
+
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex-1 ml-64 flex flex-col min-h-screen">
+      <div className="flex-1 ml-64 flex flex-col h-screen relative">
         <TopNavbar />
-        <main className="flex-1 p-8 overflow-y-auto">
-          {/* Outlet is where the nested routes will render their components */}
+        {isDemo && (
+          <div className="w-full bg-yellow-500/10 border-b border-yellow-500/20 text-yellow-600 dark:text-yellow-500 py-2 px-8 flex items-center justify-center gap-2 font-medium text-sm">
+            <AlertTriangle className="w-4 h-4" /> Demo Mode – Limited functionality. <a href="/login" className="underline ml-1">Sign in to unlock full features</a>
+          </div>
+        )}
+        <main className="flex-1 p-8 overflow-y-auto w-full max-w-7xl mx-auto">
+          {/* Main Content Area */}
           <Outlet />
         </main>
       </div>

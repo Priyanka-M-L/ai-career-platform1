@@ -1,61 +1,49 @@
+import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, MessageSquare, Briefcase, FileText, Settings, LogOut, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, FileUp, FileSearch, Target, MessageSquare, BarChart2, TrendingUp, LifeBuoy } from 'lucide-react';
+
+const navItems = [
+  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { name: 'Resume Upload', path: '/resume-upload', icon: FileUp },
+  { name: 'ATS Dashboard', path: '/ats-dashboard', icon: FileSearch },
+  { name: 'Role Suggestions', path: '/role-suggestions', icon: Target },
+  { name: 'Mock Interview', path: '/mock-interview', icon: MessageSquare },
+  { name: 'Evaluation Dashboard', path: '/evaluation', icon: BarChart2 },
+  { name: 'Progress Tracker', path: '/progress', icon: TrendingUp },
+  { name: 'Support', path: '/support', icon: LifeBuoy },
+];
 
 export default function Sidebar() {
-  const navItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Mock Interview', path: '/interview', icon: MessageSquare },
-    { name: 'Role Match', path: '/role-suggestions', icon: Briefcase },
-    { name: 'Resume Analyzer', path: '/resume', icon: FileText },
-    { name: 'Profile', path: '/profile', icon: Users },
-    { name: 'Settings', path: '/settings', icon: Settings },
-  ];
-
   return (
-    <aside className="fixed left-0 top-0 bottom-0 w-64 bg-surface-container-low/80 backdrop-blur-xl border-r border-outline-variant/15 flex flex-col pt-8 pb-6 shadow-2xl z-40 transition-all duration-300">
-      <div className="px-8 pb-8">
-        <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary mb-1">
-          Lumina
-        </h1>
-        <p className="text-xs text-on-surface-variant font-inter uppercase tracking-wider">Intelligence</p>
-      </div>
-
-      <nav className="flex-1 px-4 space-y-2 font-inter">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.name}
-            to={item.path}
-            className={({ isActive }) =>
-              `flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-300 ${
-                isActive
-                  ? 'bg-surface-container-high text-primary-fixed border-l-4 border-primary'
-                  : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-              }`
-            }
-          >
-            <div className="flex items-center gap-3">
-              <item.icon className="w-5 h-5 stroke-[1.5px]" />
-              <span className="font-medium">{item.name}</span>
-            </div>
-            <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-          </NavLink>
-        ))}
-      </nav>
-
-      <div className="px-8 mt-auto">
-        <div className="glass-card !p-4 !rounded-xl mb-6">
-          <p className="text-xs text-on-surface-variant mb-2">Credits Remaining</p>
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-primary m-0">2,450</h3>
-            <span className="w-2 h-2 rounded-full bg-secondary shadow-[0_0_8px_var(--secondary)]"></span>
-          </div>
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-card border-r border-border p-4 flex flex-col">
+      <div className="flex items-center gap-3 px-2 mb-8 mt-2">
+        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+          <span className="text-white font-bold text-xl">A</span>
         </div>
-        
-        <button className="flex items-center gap-3 text-on-surface-variant hover:text-error transition-colors font-medium px-4 py-2 w-full">
-          <LogOut className="w-5 h-5 stroke-[1.5px]" />
-          <span>Sign Out</span>
-        </button>
+        <span className="text-lg font-bold text-text">AI CareerPlatform</span>
       </div>
+      
+      <nav className="flex-1 space-y-1">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.name}
+              to={item.path}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+                  isActive
+                    ? 'bg-primary/10 text-primary font-medium'
+                    : 'text-gray-500 hover:text-text hover:bg-gray-50 dark:hover:bg-gray-800'
+                }`
+              }
+            >
+              <Icon className="w-5 h-5" />
+              <span>{item.name}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
     </aside>
   );
 }

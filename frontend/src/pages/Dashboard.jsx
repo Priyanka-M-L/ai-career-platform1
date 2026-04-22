@@ -1,107 +1,148 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, Zap, TrendingUp, User } from 'lucide-react';
-import ATSScoreCard from '../components/ATSScoreCard';
-import RoleMatchCard from '../components/RoleMatchCard';
-import InterviewScoreCard from '../components/InterviewScoreCard';
-import SuggestionPanel from '../components/SuggestionPanel';
-import GrowthTrendChart from '../components/GrowthTrendChart';
-import DashboardStatCard from '../components/DashboardStatCard';
+import Card from '../components/Card';
+import Button from '../components/Button';
+import Badge from '../components/Badge';
+import { Target, FileText, CheckCircle, TrendingUp, Clock, FileUp, Sparkles, MessageSquare, LogIn } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { formatTime } from '../utils/activityLogger';
 
 export default function Dashboard() {
-  const [data, setData] = useState(null);
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const navigate = useNavigate();
+  const [userName, setUserName] = useState('User');
+  const [activities, setActivities] = useState([]);
 
   useEffect(() => {
-    // Defensively clear any global blur or hidden overflows from previous screens (like Login)
-    document.body.style.overflow = 'auto';
-    document.body.style.filter = 'none';
-    document.body.style.backdropFilter = 'none';
-    document.body.classList.remove('backdrop-blur-md', 'backdrop-blur-lg', 'backdrop-blur-xl', 'backdrop-blur');
-
-    const fetchDashboardData = async () => {
-      // Stubbing data for the UI simulation based on backend integrations
-      // In production, we'd hit `/analytics/dashboard/${user.id}`
-      const mockData = {
-        stats: {
-          interviews_taken: 3,
-          highest_score: 85,
-          overall_growth: '+12.5%'
-        },
-        ats_score: 84,
-        role_matches: [
-          { name: "Senior Frontend Engineer", percentage: 92 }
-        ],
-        latest_interview_score: 8.5,
-        career_suggestions: [
-          "Focus on System Design interviews",
-          "Improve resume action verbs to boost ATS score",
-          "Practice managing speaking pace (fluency was 60%)"
-        ],
-        growth_history: [
-          { name: 'Week 1', score: 65 },
-          { name: 'Week 2', score: 72 },
-          { name: 'Week 3', score: 70 },
-          { name: 'Week 4', score: 85 }
-        ]
-      };
-      
-      setData(mockData);
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (user && user.name) {
+      setUserName(user.name); 
+    }
+    
+    const fetchActivities = () => {
+      const stored = JSON.parse(localStorage.getItem('activities') || '[]');
+      setActivities(stored);
     };
     
-    fetchDashboardData();
-  }, [user.id]);
-
-  if (!data) return <div className="min-h-screen flex items-center justify-center text-on-surface-variant">Loading Dashboard Overview...</div>;
+    fetchActivities();
+    window.addEventListener('activityLogged', fetchActivities);
+    return () => window.removeEventListener('activityLogged', fetchActivities);
+  }, []);
 
   return (
-    <div className="max-w-7xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-8 duration-700">
-      
-      {/* Top Header */}
-      <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-4xl font-manrope font-bold text-on-surface mb-2">Welcome back, {user.name ? user.name.split(' ')[0] : 'Engineer'}</h1>
-          <p className="text-on-surface-variant font-inter">Here's your comprehensive career intelligence overview.</p>
+          <h1 className="text-2xl font-bold text-text">Welcome back, {userName}! 👋</h1>
+          <p className="text-gray-500 mt-1">Here is a summary of your career progress.</p>
         </div>
-        <div className="flex items-center gap-3">
-           <div className="px-4 py-2 rounded-full border border-primary/20 bg-primary/5 text-primary text-sm font-semibold flex items-center gap-2">
-             <Shield className="w-4 h-4" /> Pro Member
-           </div>
-        </div>
+        <Button onClick={() => navigate('/resume-upload')}>Upload Resume</Button>
       </div>
 
-      {/* Quick Summary Cards section */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-         <DashboardStatCard title="Interviews Taken" value={data?.stats?.interviews_taken || 0} subtitle="Lifetime mock sessions" icon={User} color="#34B5FA" />
-         <DashboardStatCard title="Highest Score" value={`${data?.stats?.highest_score || 0}%`} subtitle="Top performance" icon={Zap} color="#CC97FF" />
-         <DashboardStatCard title="Overall Growth" value={data?.stats?.overall_growth || '0%'} subtitle="Since joining" icon={TrendingUp} color="#68E888" />
-      </div>
-
-      {/* Main Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-         
-         {/* Left col - Specific Cards */}
-         <div className="lg:col-span-1 space-y-8">
-            <ATSScoreCard score={data?.ats_score} />
-            <RoleMatchCard roles={data?.role_matches} />
-            <InterviewScoreCard score={data?.latest_interview_score} />
-         </div>
-
-         {/* Middle and Right col - Charts & Subpanels */}
-         <div className="lg:col-span-2 space-y-8 flex flex-col">
-            <div className="glass-card p-6 flex-1 drop-shadow-xl border border-white/5">
-              <h3 className="text-lg font-bold font-manrope text-on-surface mb-6 flex items-center gap-2">
-                 <TrendingUp className="w-5 h-5 text-primary" /> Performance Growth
-              </h3>
-              <GrowthTrendChart data={data?.growth_history} />
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card className="flex flex-col gap-4">
+          <div className="flex justify-between items-center">
+            <h3 className="font-medium text-gray-500">ATS Score</h3>
+            <div className="p-2 bg-primary/10 text-primary rounded-lg">
+              <FileText className="w-5 h-5" />
             </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-text">85</span>
+            <span className="text-sm font-medium text-green-500">+5%</span>
+          </div>
+        </Card>
 
-            <div className="h-64 flex-shrink-0 relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-secondary/10 opacity-30 rounded-3xl blur-2xl"></div>
-              <SuggestionPanel suggestions={data?.career_suggestions} />
+        <Card className="flex flex-col gap-4">
+          <div className="flex justify-between items-center">
+            <h3 className="font-medium text-gray-500">Mock Interviews</h3>
+            <div className="p-2 bg-accent/10 text-accent rounded-lg">
+              <Target className="w-5 h-5" />
             </div>
-         </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-text">12</span>
+            <span className="text-sm text-gray-400">Total</span>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <div className="flex justify-between items-center">
+            <h3 className="font-medium text-gray-500">Avg. Confidence</h3>
+            <div className="p-2 bg-green-500/10 text-green-500 rounded-lg">
+              <CheckCircle className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-text">92%</span>
+            <span className="text-sm font-medium text-green-500">+2%</span>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <div className="flex justify-between items-center">
+            <h3 className="font-medium text-gray-500">Profile Match</h3>
+            <div className="p-2 bg-blue-500/10 text-blue-500 rounded-lg">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-text">Good</span>
+          </div>
+        </Card>
       </div>
-      
+
+      {/* Quick Actions & Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+        <Card>
+          <h2 className="text-lg font-bold text-text mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <button onClick={() => navigate('/mock-interview')} className="flex flex-col items-center justify-center p-6 border border-border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-3">
+              <MessageSquareIcon className="w-8 h-8 text-primary" />
+              <span className="font-medium text-text">Start Mock Interview</span>
+            </button>
+            <button onClick={() => navigate('/role-suggestions')} className="flex flex-col items-center justify-center p-6 border border-border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-3">
+              <BriefcaseIcon className="w-8 h-8 text-accent" />
+              <span className="font-medium text-text">Find Roles</span>
+            </button>
+          </div>
+        </Card>
+
+        <Card>
+          <h2 className="text-lg font-bold text-text mb-4">Recent Activity</h2>
+          <div className="space-y-4">
+            {activities.length === 0 ? (
+              <p className="text-sm border border-dashed border-border rounded-lg p-6 font-medium text-gray-500 text-center">No activity yet. Start by uploading your resume.</p>
+            ) : activities.slice(0, 10).map((activity) => (
+              <div key={activity.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-3 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-colors border border-transparent hover:border-border">
+                <div className={`p-2 rounded-full flex-shrink-0 ${activity.status === 'success' ? 'bg-green-100 text-green-600 dark:bg-green-900/30' : activity.status === 'warning' ? 'bg-orange-100 text-orange-600 dark:bg-orange-900/30' : 'bg-blue-100 text-blue-600 dark:bg-blue-900/30'}`}>
+                  {activity.type === 'resume_upload' ? <FileUp className="w-4 h-4" /> :
+                   activity.type === 'ats_analysis' ? <Sparkles className="w-4 h-4" /> :
+                   activity.type === 'interview_complete' ? <CheckCircle className="w-4 h-4" /> :
+                   activity.type === 'role_suggestion' ? <Target className="w-4 h-4" /> :
+                   activity.type === 'login' ? <LogIn className="w-4 h-4" /> :
+                   <Clock className="w-4 h-4" />}
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-text">{activity.title}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">{activity.description}</p>
+                  <p className="text-[10px] text-gray-400 mt-1">{formatTime(activity.timestamp)}</p>
+                </div>
+                {activity.metadata?.score && (
+                  <Badge variant={activity.status === 'warning' ? 'warning' : 'success'} className="ml-auto flex-shrink-0 mt-2 sm:mt-0">Score: {activity.metadata.score}</Badge>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
     </div>
   );
+}
+
+// Inline icons for quick actions to avoid extra imports above
+function MessageSquareIcon(props) {
+  return <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
+}
+function BriefcaseIcon(props) {
+  return <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>;
 }

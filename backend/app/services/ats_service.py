@@ -3,36 +3,29 @@ import sys
 import os
 
 try:
-    import pypdf
+    import pdfplumber
 except ImportError:
-    try:
-        import PyPDF2 as pypdf # Fallback checking
-    except ImportError:
-        pypdf = None
+    pdfplumber = None
 
 try:
     import docx
 except ImportError:
     docx = None
 
-# Inject path context since ml-services is separate from backend root
-engine_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../ml-services/ats-engine"))
-if engine_path not in sys.path:
-    sys.path.append(engine_path)
-
-from skill_extractor import parse_resume_text
+from app.services.skill_extractor import parse_resume_text
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
-    if not pypdf:
+    if not pdfplumber:
         return "simulate extraction: pdf library not installed. keywords: React Java SQL. ML Artificial Intelligence. Fresher Mock Interview System B.E Python AWS."
     try:
-        reader = pypdf.PdfReader(io.BytesIO(file_bytes))
         text = ""
-        for page in reader.pages:
-            text += page.extract_text() + "\n"
+        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
+            for page in pdf.pages:
+                page_text = page.extract_text(x_tolerance=2, y_tolerance=3)
+                if page_text:
+                    text += page_text + "\n"
         return text
     except Exception as e:
-        # Fills in a dummy text layer if corrupted, for robust error handling without crashing pipeline
         return "Corrupt PDF. Simulator: Java ML."
 
 def extract_text_from_docx(file_bytes: bytes) -> str:

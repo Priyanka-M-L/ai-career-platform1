@@ -19,7 +19,9 @@ KNOWN_SKILLS = [
     "java", "python", "c++", "c#", "react", "angular", "vue", "node.js", 
     "node", "express", "sql", "mongodb", "postgresql", "mysql", "docker", 
     "kubernetes", "git", "github", "jira", "linux", "jenkins", "spring boot",
-    "fastapi", "django", "flask"
+    "fastapi", "django", "flask", "typescript", "javascript", "html", "css",
+    "aws", "azure", "gcp", "docker", "machine learning", "artificial intelligence",
+    "data science", "nlp"
 ]
 
 def clean_text(text: str) -> str:
@@ -58,25 +60,35 @@ def extract_skills_and_keywords(text: str):
 
 def extract_experience(text: str) -> str:
     """
-    Infers the experience level.
+    Infers the experience level and broad job roles.
     1. Looks for x year(s) patterns.
-    2. Looks for Internship.
-    3. Defaults to Fresher if no extensive timeline is found.
+    2. Looks for roles like Developer, Engineer, Intern.
     """
-    years_pattern = re.search(r'(\d+)\+?\s*(years|yrs|year)\b', text, re.IGNORECASE)
+    years_pattern = re.search(r'(\d+)\+?\s*(years|yrs|year)[\w\s]{0,20}exp', text, re.IGNORECASE)
+    if not years_pattern:
+        years_pattern = re.search(r'(\d+)\+?\s*(years|yrs|year)\b', text, re.IGNORECASE)
+        
+    exp_str = ""
     if years_pattern:
         num = int(years_pattern.group(1))
-        if num == 0:
-             return "Fresher"
-        return f"{num}+ Years Experienced"
-    
+        if num > 0:
+             exp_str += f"{num}+ Years Experience "
+        else:
+             exp_str += "Fresher "
+             
+    roles = []
+    if re.search(r'\b(developer|software engineer|swe)\b', text, re.IGNORECASE):
+        roles.append("Software Engineering")
     if "intern" in text or "internship" in text:
-        return "Internship / Entry Level"
-
-    if "fresher" in text:
-        return "Fresher"
+        roles.append("Internship")
+    if re.search(r'\bdata\s*(scientist|analyst|engineer)\b', text, re.IGNORECASE):
+        roles.append("Data Science")
         
-    return "Fresher" # Default baseline for new ATS system
+    if roles:
+        role_str = " | ".join(roles)
+        return exp_str + f"({role_str})" if exp_str else role_str
+        
+    return exp_str.strip() if exp_str else "Fresher"
 
 def extract_projects(text: str):
     """
@@ -103,9 +115,10 @@ def extract_projects(text: str):
 
 def extract_education(text: str) -> str:
     """
-    Looks for standard degree acronyms and CGPA values.
+    Looks for standard degree acronyms, field of study, and CGPA values.
     """
     degrees = []
+    field = ""
     
     if re.search(r'\bb\.?e\.?\b|\bbachelor of engineering\b', text):
         degrees.append("B.E")
@@ -116,10 +129,16 @@ def extract_education(text: str) -> str:
     if re.search(r'\bm\.?s\.?\b|\bmasters?\b', text):
         degrees.append("M.S")
         
-    education_str = " / ".join(degrees) if degrees else "Not Found"
+    if re.search(r'\bcomputer science\b|\bcs\b|\bcs&e\b', text):
+        field = "Computer Science"
+    elif re.search(r'\binformation technology\b|\bit\b', text):
+        field = "Information Technology"
+        
+    education_str = " / ".join(degrees) if degrees else "Degree Unspecified"
+    if field:
+        education_str += f" in {field}"
     
-    # Check for CGPA
-    cgpa_match = re.search(r'cgpa\s*:?-?\s*([0-9]\.[0-9]+)', text)
+    cgpa_match = re.search(r'cgpa[\s:]*([0-9]\.[0-9]+)', text)
     if cgpa_match:
         education_str += f" (CGPA: {cgpa_match.group(1)})"
         

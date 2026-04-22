@@ -12,6 +12,7 @@ try:
 except Exception:
     emotion_router = None
 from app.routes.career_routes import router as career_router
+from app.routes.ai_routes import router as ai_router
 
 app = FastAPI(title="AI Career Intelligence Platform")
 
@@ -32,6 +33,7 @@ app.include_router(auth_router)
 app.include_router(analytics_router)
 if emotion_router: app.include_router(emotion_router)
 app.include_router(career_router)
+app.include_router(ai_router, prefix="/ai", tags=["ai"])
 
 @app.get("/health")
 def health():
