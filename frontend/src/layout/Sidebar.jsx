@@ -1,12 +1,14 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, FileUp, FileSearch, Target, MessageSquare, BarChart2, TrendingUp, LifeBuoy } from 'lucide-react';
+import { LayoutDashboard, FileUp, FileSearch, Target, MessageSquare, BarChart2, TrendingUp, LifeBuoy, BookOpen, Briefcase } from 'lucide-react';
 
 const navItems = [
   { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { name: 'My Courses', path: '/my-courses', icon: BookOpen },
   { name: 'Resume Upload', path: '/resume-upload', icon: FileUp },
   { name: 'ATS Dashboard', path: '/ats-dashboard', icon: FileSearch },
   { name: 'Role Suggestions', path: '/role-suggestions', icon: Target },
+  { name: 'Role Interviews', path: '/role-interviews', icon: Briefcase },
   { name: 'Mock Interview', path: '/mock-interview', icon: MessageSquare },
   { name: 'Evaluation Dashboard', path: '/evaluation', icon: BarChart2 },
   { name: 'Progress Tracker', path: '/progress', icon: TrendingUp },

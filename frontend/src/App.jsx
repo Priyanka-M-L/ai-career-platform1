@@ -11,6 +11,8 @@ import Dashboard from './pages/Dashboard';
 import ResumeUpload from './pages/ResumeUpload';
 import ATSDashboard from './pages/ATSDashboard';
 import RoleSuggestions from './pages/RoleSuggestions';
+import RoleInterviews from './pages/RoleInterviews';
+import PracticePrerequisite from './pages/PracticePrerequisite';
 import InterviewScreen from './pages/InterviewScreen';
 import InterviewEvaluation from './pages/InterviewEvaluation';
 import EvaluationDashboard from './pages/EvaluationDashboard';
@@ -18,6 +20,10 @@ import ProgressTracker from './pages/ProgressTracker';
 import Profile from './pages/Profile';
 import Preferences from './pages/Preferences';
 import Support from './pages/Support';
+import Contact from './pages/Contact';
+import WhyUs from './pages/WhyUs';
+import Resources from './pages/Resources';
+import MyCourses from './pages/MyCourses';
 
 // Protected Route Wrapper
 const ProtectedRoute = ({ children }) => {
@@ -43,13 +49,20 @@ export default function App() {
           <Route path="resume-upload" element={<ResumeUpload />} />
           <Route path="ats-dashboard" element={<ATSDashboard />} />
           <Route path="role-suggestions" element={<RoleSuggestions />} />
+          <Route path="role-interviews" element={<RoleInterviews />} />
+          <Route path="practice-prerequisite" element={<PracticePrerequisite />} />
           <Route path="mock-interview" element={<InterviewScreen />} />
           <Route path="evaluation" element={<InterviewEvaluation />} />
           <Route path="evaluation-legacy" element={<EvaluationDashboard />} />
           <Route path="progress" element={<ProgressTracker />} />
+          <Route path="progress-tracker" element={<ProgressTracker />} />
           <Route path="profile" element={<Profile />} />
           <Route path="preferences" element={<Preferences />} />
           <Route path="support" element={<Support />} />
+          <Route path="contact" element={<Contact />} />
+          <Route path="why-us" element={<WhyUs />} />
+          <Route path="resources" element={<Resources />} />
+          <Route path="my-courses" element={<MyCourses />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>

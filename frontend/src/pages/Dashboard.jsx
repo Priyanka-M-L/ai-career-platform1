@@ -95,7 +95,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
         <Card>
           <h2 className="text-lg font-bold text-text mb-4">Quick Actions</h2>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <button onClick={() => navigate('/mock-interview')} className="flex flex-col items-center justify-center p-6 border border-border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-3">
               <MessageSquareIcon className="w-8 h-8 text-primary" />
               <span className="font-medium text-text">Start Mock Interview</span>
@@ -103,6 +103,14 @@ export default function Dashboard() {
             <button onClick={() => navigate('/role-suggestions')} className="flex flex-col items-center justify-center p-6 border border-border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-3">
               <BriefcaseIcon className="w-8 h-8 text-accent" />
               <span className="font-medium text-text">Find Roles</span>
+            </button>
+            <button onClick={() => navigate('/contact')} className="flex flex-col items-center justify-center p-6 border border-border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-3">
+              <MailIcon className="w-8 h-8 text-blue-500" />
+              <span className="font-medium text-text">Contact Support</span>
+            </button>
+            <button onClick={() => navigate('/why-us')} className="flex flex-col items-center justify-center p-6 border border-border rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-3">
+              <StarIcon className="w-8 h-8 text-purple-500" />
+              <span className="font-medium text-text">Why Us</span>
             </button>
           </div>
         </Card>
@@ -145,4 +153,10 @@ function MessageSquareIcon(props) {
 }
 function BriefcaseIcon(props) {
   return <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>;
+}
+function MailIcon(props) {
+  return <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>;
+}
+function StarIcon(props) {
+  return <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
 }

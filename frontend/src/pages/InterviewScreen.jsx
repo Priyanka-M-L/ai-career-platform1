@@ -6,6 +6,7 @@ import { speakQuestion, cancelSpeech } from '../utils/speechAnalysis';
 import { generateQuestions, generateFollowUp } from '../utils/api';
 import { logActivity } from '../utils/activityLogger';
 import InterviewSetup from '../components/InterviewSetup';
+import RoleMockInterview from '../components/RoleMockInterview';
 
 // Error Boundary Component
 class ErrorBoundary extends React.Component {
@@ -966,9 +967,19 @@ function InterviewScreenComponent() {
 }
 
 export default function InterviewScreen() {
+  const [useLegacy, React_useState] = React.useState(false);
+
+  if (useLegacy) {
+    return (
+      <ErrorBoundary>
+        <InterviewScreenComponent />
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
-      <InterviewScreenComponent />
+      <RoleMockInterview onExit={() => React_useState(true)} />
     </ErrorBoundary>
   );
 }

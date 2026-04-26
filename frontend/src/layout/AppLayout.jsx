@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopNavbar from './TopNavbar';
+import Footer from '../components/Footer';
 import { AlertTriangle } from 'lucide-react';
 
 export default function AppLayout() {
@@ -16,10 +17,13 @@ export default function AppLayout() {
             <AlertTriangle className="w-4 h-4" /> Demo Mode – Limited functionality. <a href="/login" className="underline ml-1">Sign in to unlock full features</a>
           </div>
         )}
-        <main className="flex-1 p-8 overflow-y-auto w-full max-w-7xl mx-auto">
-          {/* Main Content Area */}
-          <Outlet />
-        </main>
+        <div className="flex-1 overflow-y-auto flex flex-col w-full relative">
+          <main className="flex-1 p-8 w-full max-w-7xl mx-auto">
+            {/* Main Content Area */}
+            <Outlet />
+          </main>
+          <Footer />
+        </div>
       </div>
     </div>
   );
